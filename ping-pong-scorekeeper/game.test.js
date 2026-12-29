@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, winner } from './game.js';
+import { parseCommand, VoiceScorer } from './voice.js';
+
+test('a game is won at 21 only with a two-point lead', () => {
+  assert.equal(winner([20, 19]), null);
+  assert.equal(winner([21, 19]), 0);
+  assert.equal(winner([20, 21]), null);
+  assert.equal(winner([21, 21]), null);
+  assert.equal(winner([22, 21]), null);
+  assert.equal(winner([22, 24]), 1);
+});
+
+test('winner locks scoring; undo and reset allow a new point', () => {
+  const game = new Game();
+  for (let i = 0; i < 21; i++) assert.equal(game.point(0), true);
+  assert.equal(game.point(1), false);
+  assert.deepEqual(game.scores, [21, 0]);
+  assert.equal(game.undo(), true);
+  assert.equal(game.point(1), true);
+  game.reset();
+  assert.deepEqual(game.scores, [0, 0]);
+  assert.equal(game.undo(), false);
+  assert.equal(game.point(9), false);
+  assert.equal(game.point(1), true);
+});
+
+test('only explicit player point commands are recognized', () => {
+  for (const [command, expected] of [
+    ['Point player one.', 0], ['point for player 1', 0],
+    ['POINT PLAYER TWO', 1], ['point player 2!', 1],
+    ['point player three', null], ['no point player one', null],
+    ['point player one point player two', null], ['', null]
+  ]) assert.equal(parseCommand(command), expected, command);
+});
+
+class FakeRecognition {
+  static instances = [];
+  constructor() { FakeRecognition.instances.push(this); }
+  start() { this.onstart(); }
+  abort() { this.aborted = true; if (this.onend) this.onend(); }
+}
+
+function finalResult(transcript) {
+  return Object.assign([{ transcript }], { isFinal: true });
+}
+
+test('final results are counted once and stopped sessions ignore late results', () => {
+  const points = [];
+  const statuses = [];
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: (player) => points.push(player),
+    onStatus: (message) => statuses.push(message)
+  });
+  voice.start();
+  const recognition = FakeRecognition.instances.at(-1);
+  const event = { resultIndex: 0, results: [finalResult('point player one')] };
+  recognition.onresult(event);
+  recognition.onresult(event);
+  recognition.onresult({ resultIndex: 1, results: [event.results[0], finalResult('point player two')] });
+  voice.stop();
+  recognition.onresult({ resultIndex: 2, results: [...event.results, finalResult('point player two')] });
+  assert.deepEqual(points, [0, 1]);
+  assert.equal(recognition.aborted, true);
+  assert.equal(statuses.at(-1), 'Voice scoring is off.');
+});
+
+test('recognition errors stop listening and explain permission failures', () => {
+  let status = '';
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: () => assert.fail('Unexpected point'),
+    onStatus: (message) => { status = message; }
+  });
+  voice.start();
+  FakeRecognition.instances.at(-1).onerror({ error: 'not-allowed' });
+  assert.equal(voice.enabled, false);
+  assert.match(status, /permission was denied/i);
+});
+
+test('unsupported voice recognition leaves listening disabled', () => {
+  let status = '';
+  const voice = new VoiceScorer(undefined, { onPoint: () => {}, onStatus: (message) => { status = message; } });
+  voice.start();
+  assert.equal(voice.enabled, false);
+  assert.match(status, /not available/i);
+});

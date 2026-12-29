@@ -1,0 +1,8 @@
+{
+  "name": "ping-pong-scorekeeper",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
