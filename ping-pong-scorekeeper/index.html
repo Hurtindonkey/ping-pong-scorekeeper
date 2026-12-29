@@ -22,12 +22,14 @@
     </header>
     <section class="scoreboard" aria-label="Scoreboard">
       <div class="player player-one">
-        <p>PLAYER 1</p>
+        <label for="name-one">PLAYER 1</label>
+        <input id="name-one" type="text" maxlength="30" placeholder="Player 1" autocomplete="off">
         <strong id="score-one" aria-label="Player 1 score">0</strong>
         <button id="point-one" class="point-button" type="button" aria-label="Add point to player 1">+ POINT</button>
       </div>
       <div class="player player-two">
-        <p>PLAYER 2</p>
+        <label for="name-two">PLAYER 2</label>
+        <input id="name-two" type="text" maxlength="30" placeholder="Player 2" autocomplete="off">
         <strong id="score-two" aria-label="Player 2 score">0</strong>
         <button id="point-two" class="point-button" type="button" aria-label="Add point to player 2">+ POINT</button>
       </div>
@@ -40,11 +42,19 @@
     <section class="voice" aria-labelledby="voice-heading">
       <div>
         <h2 id="voice-heading">Voice scoring</h2>
-        <p>Say “point player one” or “point player two.”</p>
+        <p>Say “point player one,” “point player two,” or “point” followed by a player's name.</p>
+        <p class="privacy">If names sound alike or aren't recognized, use player one or player two.</p>
       </div>
       <button id="voice-toggle" class="voice-button" type="button" aria-pressed="false">Start listening</button>
       <p id="voice-status" class="voice-status" role="status">Voice scoring is off.</p>
       <p class="privacy">Speech may be sent to your browser's speech provider. Audio isn't saved by this app.</p>
+    </section>
+    <section class="history" aria-labelledby="history-heading">
+      <h2 id="history-heading">Game history</h2>
+      <p class="history-note">Completed games are saved on this device and browser.</p>
+      <p id="storage-status" class="storage-status" role="status"></p>
+      <p id="history-empty">No completed games yet.</p>
+      <ol id="history-list"></ol>
     </section>
   </main>
   <script type="module" src="app.js"></script>

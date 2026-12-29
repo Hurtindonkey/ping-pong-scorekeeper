@@ -35,6 +35,16 @@ test('only explicit player point commands are recognized', () => {
   ]) assert.equal(parseCommand(command), expected, command);
 });
 
+test('named commands match the current names without guessing ambiguous names', () => {
+  const names = ['Alex', 'María'];
+  assert.equal(parseCommand('Point Alex!', names), 0);
+  assert.equal(parseCommand('point for maria', names), 1);
+  assert.equal(parseCommand('point player two', names), 1);
+  assert.equal(parseCommand('point somebody', names), null);
+  assert.equal(parseCommand('point alex', ['Alex', 'ALEX']), null);
+  assert.equal(parseCommand('point player one', ['Player Two', 'Player One']), 0);
+});
+
 class FakeRecognition {
   static instances = [];
   constructor() { FakeRecognition.instances.push(this); }
@@ -76,6 +86,24 @@ test('recognition errors stop listening and explain permission failures', () => 
   FakeRecognition.instances.at(-1).onerror({ error: 'not-allowed' });
   assert.equal(voice.enabled, false);
   assert.match(status, /permission was denied/i);
+});
+
+test('voice recognition uses updated player names', () => {
+  const points = [];
+  let names = ['Alex', 'Sam'];
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: (player) => points.push(player),
+    onStatus: () => {},
+    getNames: () => names
+  });
+  voice.start();
+  const recognition = FakeRecognition.instances.at(-1);
+  const first = finalResult('point Alex');
+  recognition.onresult({ resultIndex: 0, results: [first] });
+  names = ['Alex', 'Taylor'];
+  recognition.onresult({ resultIndex: 1, results: [first, finalResult('point Taylor')] });
+  voice.stop();
+  assert.deepEqual(points, [0, 1]);
 });
 
 test('unsupported voice recognition leaves listening disabled', () => {

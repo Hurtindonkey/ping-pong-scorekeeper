@@ -2,9 +2,11 @@
 
 A simple one-game scorekeeper for iPhone or any modern browser. First to 21 wins, provided they lead by at least two points. Use the buttons to add points, undo the last point, or start a new game.
 
+Enter names in the player fields. Completed games are automatically saved with the names, score, and date in the current browser's local storage. Undoing the winning point removes that result until the game is won again. Names and history stay on this device and in this browser; they do not sync and may be deleted when website data is cleared. If storage is unavailable, the app displays a warning and scoring still works.
+
 ## Voice scoring
 
-Tap **Start listening**, grant any requested microphone or speech-recognition permissions, and say “point player one” or “point player two.” Listening is intended to continue while the app is visible, but browser support varies and some browsers interrupt or do not offer speech recognition. If interrupted, tap **Start listening** again; manual scoring remains available. Listening stops when the app is hidden or the game ends. Voice recognition may require an internet connection.
+Tap **Start listening**, grant any requested microphone or speech-recognition permissions, and say “point player one,” “point player two,” or “point” followed by a player's name, such as “point Alex.” The recognized name must match the entered name; similar or identical names can be ambiguous, so use the numbered commands if needed. Listening is intended to continue while the app is visible, but browser support varies and some browsers interrupt or do not offer speech recognition. If interrupted, tap **Start listening** again; manual scoring remains available. Listening stops when the app is hidden or the game ends. Voice recognition may require an internet connection.
 
 This app does not save audio recordings. The browser's speech-recognition provider may process audio remotely; check your browser's privacy information.
 
@@ -18,4 +20,4 @@ Serve this directory over HTTP on your computer, for example `python3 -m http.se
 
 ## Deploy with GitHub Pages
 
-Create a public GitHub repository, upload these files to the default branch, then in **Settings → Pages**, choose **Deploy from a branch**, select the default branch and `/ (root)`, and save. Open the HTTPS address shown in Pages after deployment completes. GitHub Pages availability depends on repository and account settings.
+In **Settings → Pages**, choose **Deploy from a branch**, select the default branch and `/ (root)`, and save. The repository's root page redirects to the app in `ping-pong-scorekeeper/`. Open the HTTPS address shown in Pages after deployment completes. GitHub Pages availability depends on repository and account settings.

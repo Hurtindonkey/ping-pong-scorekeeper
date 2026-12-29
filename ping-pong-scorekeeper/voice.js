@@ -1,15 +1,26 @@
-export function parseCommand(transcript) {
-  const normalized = transcript.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const match = normalized.match(/^(?:point (?:for )?player) (one|two|1|2)$/);
+function normalize(text) {
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function parseCommand(transcript, names = []) {
+  const normalized = normalize(transcript);
+  const match = normalized.match(/^point (?:for )?(.+)$/);
   if (!match) return null;
-  return match[1] === 'one' || match[1] === '1' ? 0 : 1;
+  const target = match[1];
+  if (target === 'player one' || target === 'player 1') return 0;
+  if (target === 'player two' || target === 'player 2') return 1;
+  const matches = names.map((name, index) => normalize(name) === target ? index : -1)
+    .filter((index) => index !== -1);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export class VoiceScorer {
-  constructor(Recognition, { onPoint, onStatus }) {
+  constructor(Recognition, { onPoint, onStatus, getNames = () => [] }) {
     this.Recognition = Recognition;
     this.onPoint = onPoint;
     this.onStatus = onStatus;
+    this.getNames = getNames;
     this.enabled = false;
     this.recognition = null;
     this.restartTimer = null;
@@ -49,7 +60,7 @@ export class VoiceScorer {
         if (!result.isFinal || processed.has(i)) continue;
         processed.add(i);
         const text = result[0].transcript.trim();
-        const player = parseCommand(text);
+        const player = parseCommand(text, this.getNames());
         if (player === null) {
           this.onStatus(`Didn't understand “${text}”. Try “point player one”.`);
         } else {

@@ -11,7 +11,10 @@ h1 span { color: #b6d6c6; }
 .player { border-radius: 20px; padding: 18px 12px 12px; text-align: center; }
 .player-one { background: #a4dfbf; color: #10382a; }
 .player-two { background: #f6d69d; color: #4a2d0b; }
-.player p { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+.player label { display: block; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+.player input { display: block; width: 100%; margin-top: 8px; padding: 8px 5px; border: 1px solid currentColor; border-radius: 8px; background: rgba(255, 255, 255, .45); color: inherit; text-align: center; font: inherit; font-size: 16px; }
+.player input::placeholder { color: inherit; opacity: .7; }
+.player input:disabled { opacity: .75; }
 .player strong { display: block; font-size: clamp(68px, 22vw, 112px); line-height: 1.25; font-variant-numeric: tabular-nums; }
 button { font: inherit; font-weight: 750; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
@@ -27,3 +30,10 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .voice-button[aria-pressed="true"] { background: #f6d69d; color: #4a2d0b; }
 .voice .voice-status { min-height: 22px; margin-top: 12px; color: #f7f8f6; }
 .voice .privacy { margin-top: 12px; color: #a6b8c2; font-size: 12px; }
+.history { margin-top: 24px; padding: 20px; border: 1px solid #405669; border-radius: 18px; background: #1b2b3b; }
+.history h2 { font-size: 19px; margin: 0 0 6px; }
+.history-note, #history-empty { color: #c1cdd3; font-size: 14px; line-height: 1.45; }
+.storage-status { color: #f6d69d; font-size: 14px; line-height: 1.45; }
+#history-list { list-style: none; margin: 0; padding: 0; }
+#history-list li { padding: 12px 0; border-top: 1px solid #405669; overflow-wrap: anywhere; }
+#history-list time { display: block; margin-top: 4px; color: #a6b8c2; font-size: 12px; }
