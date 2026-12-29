@@ -5,6 +5,24 @@ function normalize(text) {
 
 export function parseCommand(transcript, names = []) {
   const normalized = normalize(transcript);
+  const words = normalized.split(' ');
+  const commands = [];
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] !== 'score') continue;
+    const remaining = words.slice(i + 1).join(' ');
+    const startsWith = (target) => remaining === target || remaining.startsWith(`${target} `);
+    if (startsWith('player one') || startsWith('player 1')) commands.push(0);
+    else if (startsWith('player two') || startsWith('player 2')) commands.push(1);
+    else {
+      const matches = names.map((name, index) => {
+        const target = normalize(name);
+        return target && startsWith(target) ? index : -1;
+      }).filter((index) => index !== -1);
+      if (matches.length > 1) return null;
+      if (matches.length === 1) commands.push(matches[0]);
+    }
+  }
+  if (commands.length) return commands.length === 1 ? commands[0] : null;
   const match = normalized.match(/^point (?:for )?(.+)$/);
   if (!match) return null;
   const target = match[1];
@@ -52,7 +70,7 @@ export class VoiceScorer {
     recognition.onstart = () => {
       if (!this.enabled || this.recognition !== recognition) return;
       startedAt = Date.now();
-      this.onStatus('Listening… Say “point player one” or “point player two”.');
+      this.onStatus('Listening… Say “score player one” or “score player two”.');
     };
     recognition.onresult = (event) => {
       if (!this.enabled || this.recognition !== recognition) return;
@@ -71,7 +89,7 @@ export class VoiceScorer {
         this.pending.delete(i);
         this.showPreview();
         if (player === null) {
-          this.onStatus(`Didn't understand “${text}”. Try “point player one”.`);
+          this.onStatus(`Didn't understand “${text}”. Try “score player one”.`);
         } else {
           this.onStatus(`Heard “${text}”.`);
           this.onPoint(player);

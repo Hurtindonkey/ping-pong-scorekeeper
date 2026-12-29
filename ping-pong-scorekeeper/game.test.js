@@ -45,6 +45,23 @@ test('named commands match the current names without guessing ambiguous names', 
   assert.equal(parseCommand('point player one', ['Player Two', 'Player One']), 0);
 });
 
+test('score commands are recognized within conversation without guessing ambiguous results', () => {
+  const names = ['Alex', 'María'];
+  for (const [command, expected] of [
+    ['nice shot, score player one, well played', 0],
+    ['talking here SCORE player 2! carry on', 1],
+    ['okay score alex good shot', 0],
+    ['score maria, please', 1],
+    ['we discussed the score yesterday', null],
+    ['score alexander', null],
+    ['score player one and score player two', null],
+    ['score player one score player one', null]
+  ]) assert.equal(parseCommand(command, names), expected, command);
+  assert.equal(parseCommand('score alex', ['Alex', 'ALEX']), null);
+  assert.equal(parseCommand('score alex smith please', ['Alex', 'Alex Smith']), null);
+  assert.equal(parseCommand('score player one', ['Player Two', 'Player One']), 0);
+});
+
 class FakeRecognition {
   static instances = [];
   constructor() { FakeRecognition.instances.push(this); }
@@ -59,6 +76,26 @@ function finalResult(transcript) {
 function interimResult(transcript) {
   return Object.assign([{ transcript }], { isFinal: false });
 }
+
+test('embedded score commands preview and commit once when the result changes', () => {
+  const points = [];
+  let preview = [];
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: (player) => points.push(player),
+    onPreview: (players) => { preview = players; },
+    onStatus: () => {}
+  });
+  voice.start();
+  const recognition = FakeRecognition.instances.at(-1);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('nice shot score player one')] });
+  assert.deepEqual(preview, [0]);
+  const event = { resultIndex: 0, results: [finalResult('nice shot score player two well done')] };
+  recognition.onresult(event);
+  recognition.onresult(event);
+  assert.deepEqual(preview, []);
+  assert.deepEqual(points, [1]);
+  voice.stop();
+});
 
 test('interim voice points change with recognition and commit only the final result', () => {
   const previews = [];
