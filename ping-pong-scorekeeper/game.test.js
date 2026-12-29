@@ -77,6 +77,77 @@ class FakeRecognition {
   abort() { this.aborted = true; if (this.onend) this.onend(); }
 }
 
+test('waiting for an asynchronous abort prevents overlapping recognition sessions', () => {
+  class AsyncRecognition {
+    static instances = [];
+    constructor() { AsyncRecognition.instances.push(this); }
+    start() { this.onstart(); }
+    abort() { this.aborted = true; }
+  }
+  const statuses = [];
+  const points = [];
+  const voice = new VoiceScorer(AsyncRecognition, {
+    onPoint: (player) => points.push(player),
+    onStatus: (status) => statuses.push(status)
+  });
+  voice.start();
+  const first = AsyncRecognition.instances[0];
+  voice.suspend();
+  first.onerror({ error: 'aborted' });
+  voice.resume();
+  assert.equal(AsyncRecognition.instances.length, 1);
+  assert.match(statuses.at(-1), /reconnecting/i);
+  first.onresult({ resultIndex: 0, results: [finalResult('point player one')] });
+  assert.deepEqual(points, []);
+  first.onend();
+  assert.equal(AsyncRecognition.instances.length, 2);
+  assert.match(statuses.at(-1), /listening/i);
+  voice.stop();
+  AsyncRecognition.instances[1].onend();
+});
+
+test('a late abort cannot restart recognition after listening is stopped', () => {
+  class AsyncRecognition {
+    static instances = [];
+    constructor() { AsyncRecognition.instances.push(this); }
+    start() { this.onstart(); }
+    abort() {}
+  }
+  const voice = new VoiceScorer(AsyncRecognition, { onPoint: () => {}, onStatus: () => {} });
+  voice.start();
+  const first = AsyncRecognition.instances[0];
+  voice.suspend();
+  voice.resume();
+  voice.stop();
+  first.onend();
+  assert.equal(AsyncRecognition.instances.length, 1);
+  assert.equal(voice.enabled, false);
+});
+
+test('a recognition session that never ends reports a failure instead of hanging', (t) => {
+  let endTimeout;
+  t.mock.method(globalThis, 'setTimeout', (callback) => {
+    endTimeout = callback;
+    return 1;
+  });
+  t.mock.method(globalThis, 'clearTimeout', () => {});
+  class StuckRecognition {
+    start() { this.onstart(); }
+    abort() {}
+  }
+  let status = '';
+  const voice = new VoiceScorer(StuckRecognition, {
+    onPoint: () => {},
+    onStatus: (message) => { status = message; }
+  });
+  voice.start();
+  voice.suspend();
+  voice.resume();
+  endTimeout();
+  assert.equal(voice.enabled, false);
+  assert.match(status, /did not stop correctly/i);
+});
+
 function finalResult(transcript) {
   return Object.assign([{ transcript }], { isFinal: true });
 }

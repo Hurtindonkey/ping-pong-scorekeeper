@@ -228,10 +228,7 @@ nameInputs.forEach((input) => input.addEventListener('input', () => {
 voiceToggle.addEventListener('click', () => {
   if (voice.enabled) voice.stop();
   else if (winner(game.scores) !== null) voiceStatus.textContent = 'Start a new game or undo the winning point first.';
-  else {
-    voice.start();
-    if (voice.enabled) announceScore();
-  }
+  else voice.start();
 });
 audioToggle.addEventListener('click', () => {
   audioEnabled = !audioEnabled;

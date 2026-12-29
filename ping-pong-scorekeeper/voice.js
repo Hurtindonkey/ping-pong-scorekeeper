@@ -38,6 +38,8 @@ export class VoiceScorer {
     this.enabled = false;
     this.recognition = null;
     this.restartTimer = null;
+    this.endTimer = null;
+    this.ending = false;
     this.quickEnds = 0;
     this.pending = new Map();
     this.suspended = false;
@@ -52,11 +54,12 @@ export class VoiceScorer {
     this.enabled = true;
     this.quickEnds = 0;
     if (this.suspended) this.onStatus('Listening will resume after the score is spoken.');
+    else if (this.ending) this.onStatus('Reconnecting voice recognition…');
     else this.beginSession();
   }
 
   beginSession() {
-    if (!this.enabled || this.suspended) return;
+    if (!this.enabled || this.suspended || this.recognition) return;
     const recognition = new this.Recognition();
     this.recognition = recognition;
     const processed = new Set();
@@ -65,14 +68,14 @@ export class VoiceScorer {
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.onstart = () => {
-      if (!this.enabled || this.recognition !== recognition) return;
+      if (!this.enabled || this.ending || this.recognition !== recognition) return;
       startedAt = Date.now();
       this.onStatus('Listening… Say “score player one” or “score player two”.');
     };
     recognition.onresult = (event) => {
-      if (!this.enabled || this.recognition !== recognition) return;
+      if (!this.enabled || this.ending || this.recognition !== recognition) return;
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (!this.enabled || this.recognition !== recognition) break;
+        if (!this.enabled || this.ending || this.recognition !== recognition) break;
         const result = event.results[i];
         if (processed.has(i)) continue;
         const text = result[0].transcript.trim();
@@ -92,14 +95,14 @@ export class VoiceScorer {
           this.onPoint(player);
         }
       }
-      if (!this.enabled || this.recognition !== recognition) return;
+      if (!this.enabled || this.ending || this.recognition !== recognition) return;
       for (const index of this.pending.keys()) {
         if (index >= event.results.length) this.pending.delete(index);
       }
       this.showPreview();
     };
     recognition.onerror = (event) => {
-      if (!this.enabled || this.recognition !== recognition) return;
+      if (!this.enabled || this.ending || this.recognition !== recognition) return;
       if (event.error === 'no-speech') return;
       const message = event.error === 'not-allowed' || event.error === 'service-not-allowed'
         ? 'Microphone or speech permission was denied. Check your iPhone settings and try again.'
@@ -107,8 +110,16 @@ export class VoiceScorer {
       this.stop(message);
     };
     recognition.onend = () => {
-      if (!this.enabled || this.recognition !== recognition) return;
+      if (this.recognition !== recognition) return;
       this.recognition = null;
+      if (this.ending) {
+        this.ending = false;
+        clearTimeout(this.endTimer);
+        this.endTimer = null;
+        if (this.enabled && !this.suspended) this.beginSession();
+        return;
+      }
+      if (!this.enabled) return;
       this.pending.clear();
       this.onPreview([]);
       this.quickEnds = Date.now() - startedAt < 2000 ? this.quickEnds + 1 : 0;
@@ -122,6 +133,7 @@ export class VoiceScorer {
     try {
       recognition.start();
     } catch (error) {
+      this.recognition = null;
       this.stop(`Could not start voice recognition: ${error.message}. Try again or use the buttons.`);
     }
   }
@@ -137,11 +149,9 @@ export class VoiceScorer {
     this.suspended = true;
     clearTimeout(this.restartTimer);
     this.restartTimer = null;
-    const recognition = this.recognition;
-    this.recognition = null;
     this.pending.clear();
     this.onPreview([]);
-    if (recognition) recognition.abort();
+    this.endSession();
     if (this.enabled) this.onStatus('Listening paused while the score is spoken.');
   }
 
@@ -149,18 +159,33 @@ export class VoiceScorer {
     if (!this.suspended) return;
     this.suspended = false;
     this.quickEnds = 0;
-    if (this.enabled) this.beginSession();
+    if (this.enabled) {
+      if (this.ending) this.onStatus('Reconnecting voice recognition…');
+      else this.beginSession();
+    }
+  }
+
+  endSession() {
+    if (!this.recognition || this.ending) return;
+    const recognition = this.recognition;
+    this.ending = true;
+    this.endTimer = setTimeout(() => {
+      if (this.recognition !== recognition || !this.ending) return;
+      this.recognition = null;
+      this.ending = false;
+      this.endTimer = null;
+      if (this.enabled) this.stop('Voice recognition did not stop correctly. Tap Start listening to try again.');
+    }, 5000);
+    recognition.abort();
   }
 
   stop(message = 'Voice scoring is off.') {
     this.enabled = false;
     clearTimeout(this.restartTimer);
     this.restartTimer = null;
-    const recognition = this.recognition;
-    this.recognition = null;
     this.pending.clear();
     this.onPreview([]);
-    if (recognition) recognition.abort();
+    this.endSession();
     this.onStatus(message);
   }
 }

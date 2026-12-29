@@ -10,7 +10,7 @@ Tap **Start listening**, grant any requested microphone or speech-recognition pe
 
 When supported by the browser, a voice point may appear before recognition is final. It is marked as pending and can change or disappear; a win is saved only after confirmation. Undoing a pending voice point cancels it and stops listening. Interim results and their speed vary by browser.
 
-The app speaks the confirmed score after a point, undo, or score-changing new game, and when you start listening. Use **Mute score announcements** to turn this off. Listening pauses during an announcement and resumes afterwards, so wait for it to finish before giving the next voice command. Spoken scores use player numbers to avoid repeating words that might trigger scoring. Browser and device audio support varies.
+The app speaks the confirmed score after a point, undo, or score-changing new game. Use **Mute score announcements** to turn this off. Listening pauses during an announcement and reconnects afterwards; wait until the status says **Listening** before giving the next voice command. Spoken scores use player numbers to avoid repeating words that might trigger scoring. Browser and device audio support varies.
 
 This app does not save audio recordings. The browser's speech-recognition provider may process audio remotely; check your browser's privacy information.
 

@@ -125,14 +125,10 @@ test('confirmed score changes are spoken, provisional points are not, and recogn
   const { elements, spoken } = await setup(t, { speech: true });
   const get = (id) => elements.get(`#${id}`);
   get('voice-toggle').click();
-  assert.equal(spoken.at(-1).text, 'Player one, 0. Player two, 0.');
-  const beforeAnnouncement = Recognition.current;
-  assert.match(get('voice-status').textContent, /paused/i);
-  spoken.at(-1).onend();
   const recognition = Recognition.current;
-  assert.notEqual(recognition, beforeAnnouncement);
+  assert.equal(spoken.length, 0);
   recognition.onresult({ resultIndex: 0, results: [result('point player one', false)] });
-  assert.equal(spoken.length, 1);
+  assert.equal(spoken.length, 0);
   recognition.onresult({ resultIndex: 0, results: [result('point player two', true)] });
   await Promise.resolve();
   assert.equal(spoken.at(-1).text, 'Player one, 0. Player two, 1.');
@@ -152,6 +148,7 @@ test('new announcements replace old ones and mute cancels speech without restart
   const { elements, spoken, getCancellations } = await setup(t, { speech: true });
   const get = (id) => elements.get(`#${id}`);
   get('voice-toggle').click();
+  get('point-two').click();
   const first = spoken.at(-1);
   get('point-one').click();
   const second = spoken.at(-1);
@@ -185,6 +182,7 @@ test('speech errors resume listening and report the failure', async (t) => {
   const { elements, spoken } = await setup(t, { speech: true });
   const get = (id) => elements.get(`#${id}`);
   get('voice-toggle').click();
+  get('point-one').click();
   const recognition = Recognition.current;
   spoken.at(-1).onerror();
   assert.notEqual(Recognition.current, recognition);
@@ -195,7 +193,6 @@ test('multiple final voice results are all scored before the announcement', asyn
   const { elements, spoken } = await setup(t, { speech: true });
   const get = (id) => elements.get(`#${id}`);
   get('voice-toggle').click();
-  spoken.at(-1).onend();
   Recognition.current.onresult({ resultIndex: 0, results: [
     result('point player one', true), result('point player two', true)
   ] });
