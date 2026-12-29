@@ -16,6 +16,7 @@ const disabledStorageKeys = new Set();
 const namesKey = 'ping-pong-names-v1';
 const historyKey = 'ping-pong-history-v1';
 let completedGame = null;
+let voicePreview = [];
 
 function storageError(key, error) {
   disabledStorageKeys.add(key);
@@ -75,6 +76,10 @@ function renderHistory() {
 
 const voice = new VoiceScorer(window.SpeechRecognition || window.webkitSpeechRecognition, {
   onPoint: (player) => addPoint(player),
+  onPreview: (players) => {
+    voicePreview = players;
+    render();
+  },
   getNames: playerNames,
   onStatus: (message) => {
     voiceStatus.textContent = message;
@@ -85,15 +90,24 @@ const voice = new VoiceScorer(window.SpeechRecognition || window.webkitSpeechRec
 
 function render() {
   const winningPlayer = winner(game.scores);
+  const displayedScores = [...game.scores];
+  for (const player of voicePreview) {
+    if (winner(displayedScores) !== null) break;
+    displayedScores[player]++;
+  }
+  const previewWinner = winner(displayedScores);
   scoreElements.forEach((element, index) => {
-    element.textContent = game.scores[index];
+    element.textContent = displayedScores[index];
     element.setAttribute('aria-label', `${playerNames()[index]} score`);
     pointButtons[index].disabled = winningPlayer !== null;
     pointButtons[index].setAttribute('aria-label', `Add point to ${playerNames()[index]}`);
     nameInputs[index].disabled = winningPlayer !== null;
   });
-  undo.disabled = !game.history.length;
-  gameStatus.textContent = winningPlayer === null ? 'Game on!' : `${playerNames()[winningPlayer]} wins!`;
+  undo.disabled = !game.history.length && !voicePreview.length;
+  gameStatus.textContent = winningPlayer !== null ? `${playerNames()[winningPlayer]} wins!`
+    : voicePreview.length ? (previewWinner === null ? 'Voice point pending confirmation.'
+      : `${playerNames()[previewWinner]} may win — confirming voice point.`)
+    : 'Game on!';
 }
 
 function addPoint(player) {
@@ -110,6 +124,10 @@ function addPoint(player) {
 
 pointButtons.forEach((button, player) => button.addEventListener('click', () => addPoint(player)));
 undo.addEventListener('click', () => {
+  if (voicePreview.length) {
+    voice.stop('Pending voice point canceled. Tap Start listening to resume.');
+    return;
+  }
   if (completedGame) {
     games = games.filter((entry) => entry !== completedGame);
     completedGame = null;

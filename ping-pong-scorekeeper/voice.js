@@ -16,15 +16,17 @@ export function parseCommand(transcript, names = []) {
 }
 
 export class VoiceScorer {
-  constructor(Recognition, { onPoint, onStatus, getNames = () => [] }) {
+  constructor(Recognition, { onPoint, onStatus, onPreview = () => {}, getNames = () => [] }) {
     this.Recognition = Recognition;
     this.onPoint = onPoint;
     this.onStatus = onStatus;
+    this.onPreview = onPreview;
     this.getNames = getNames;
     this.enabled = false;
     this.recognition = null;
     this.restartTimer = null;
     this.quickEnds = 0;
+    this.pending = new Map();
   }
 
   start() {
@@ -46,7 +48,7 @@ export class VoiceScorer {
     let startedAt = Date.now();
     recognition.lang = 'en-US';
     recognition.continuous = true;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.onstart = () => {
       if (!this.enabled || this.recognition !== recognition) return;
       startedAt = Date.now();
@@ -57,10 +59,17 @@ export class VoiceScorer {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         if (!this.enabled || this.recognition !== recognition) break;
         const result = event.results[i];
-        if (!result.isFinal || processed.has(i)) continue;
-        processed.add(i);
+        if (processed.has(i)) continue;
         const text = result[0].transcript.trim();
         const player = parseCommand(text, this.getNames());
+        if (!result.isFinal) {
+          if (player === null) this.pending.delete(i);
+          else this.pending.set(i, player);
+          continue;
+        }
+        processed.add(i);
+        this.pending.delete(i);
+        this.showPreview();
         if (player === null) {
           this.onStatus(`Didn't understand “${text}”. Try “point player one”.`);
         } else {
@@ -68,6 +77,11 @@ export class VoiceScorer {
           this.onPoint(player);
         }
       }
+      if (!this.enabled || this.recognition !== recognition) return;
+      for (const index of this.pending.keys()) {
+        if (index >= event.results.length) this.pending.delete(index);
+      }
+      this.showPreview();
     };
     recognition.onerror = (event) => {
       if (!this.enabled || this.recognition !== recognition) return;
@@ -80,6 +94,8 @@ export class VoiceScorer {
     recognition.onend = () => {
       if (!this.enabled || this.recognition !== recognition) return;
       this.recognition = null;
+      this.pending.clear();
+      this.onPreview([]);
       this.quickEnds = Date.now() - startedAt < 2000 ? this.quickEnds + 1 : 0;
       if (this.quickEnds >= 3) {
         this.stop('Continuous listening is unavailable or interrupted. Tap Start listening to try again.');
@@ -95,12 +111,20 @@ export class VoiceScorer {
     }
   }
 
+  showPreview() {
+    this.onPreview([...this.pending.entries()]
+      .sort(([first], [second]) => first - second)
+      .map(([, player]) => player));
+  }
+
   stop(message = 'Voice scoring is off.') {
     this.enabled = false;
     clearTimeout(this.restartTimer);
     this.restartTimer = null;
     const recognition = this.recognition;
     this.recognition = null;
+    this.pending.clear();
+    this.onPreview([]);
     if (recognition) recognition.abort();
     this.onStatus(message);
   }

@@ -8,6 +8,8 @@ Enter names in the player fields. Completed games are automatically saved with t
 
 Tap **Start listening**, grant any requested microphone or speech-recognition permissions, and say “point player one,” “point player two,” or “point” followed by a player's name, such as “point Alex.” The recognized name must match the entered name; similar or identical names can be ambiguous, so use the numbered commands if needed. Listening is intended to continue while the app is visible, but browser support varies and some browsers interrupt or do not offer speech recognition. If interrupted, tap **Start listening** again; manual scoring remains available. Listening stops when the app is hidden or the game ends. Voice recognition may require an internet connection.
 
+When supported by the browser, a voice point may appear before recognition is final. It is marked as pending and can change or disappear; a win is saved only after confirmation. Undoing a pending voice point cancels it and stops listening. Interim results and their speed vary by browser.
+
 This app does not save audio recordings. The browser's speech-recognition provider may process audio remotely; check your browser's privacy information.
 
 ## Install on iPhone

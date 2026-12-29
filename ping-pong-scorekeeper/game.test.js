@@ -56,6 +56,74 @@ function finalResult(transcript) {
   return Object.assign([{ transcript }], { isFinal: true });
 }
 
+function interimResult(transcript) {
+  return Object.assign([{ transcript }], { isFinal: false });
+}
+
+test('interim voice points change with recognition and commit only the final result', () => {
+  const previews = [];
+  const points = [];
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: (player) => points.push(player),
+    onPreview: (players) => previews.push(players),
+    onStatus: () => {}
+  });
+  voice.start();
+  const recognition = FakeRecognition.instances.at(-1);
+  assert.equal(recognition.interimResults, true);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player one')] });
+  assert.deepEqual(previews.at(-1), [0]);
+  assert.deepEqual(points, []);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player two')] });
+  assert.deepEqual(previews.at(-1), [1]);
+  recognition.onresult({ resultIndex: 0, results: [finalResult('point player one')] });
+  recognition.onresult({ resultIndex: 0, results: [finalResult('point player one')] });
+  assert.deepEqual(previews.at(-1), []);
+  assert.deepEqual(points, [0]);
+  voice.stop();
+});
+
+test('invalid, removed, and interrupted interim results clear the preview', () => {
+  let preview = [];
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: () => assert.fail('Unexpected point'),
+    onPreview: (players) => { preview = players; },
+    onStatus: () => {}
+  });
+  voice.start();
+  const recognition = FakeRecognition.instances.at(-1);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player one')] });
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player')] });
+  assert.deepEqual(preview, []);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player one')] });
+  recognition.onresult({ resultIndex: 0, results: [] });
+  assert.deepEqual(preview, []);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player one')] });
+  recognition.onerror({ error: 'network' });
+  assert.deepEqual(preview, []);
+  assert.equal(voice.enabled, false);
+});
+
+test('an unrecognized final result and a stopped session discard provisional points', () => {
+  let preview = [];
+  const voice = new VoiceScorer(FakeRecognition, {
+    onPoint: () => assert.fail('Unexpected point'),
+    onPreview: (players) => { preview = players; },
+    onStatus: () => {}
+  });
+  voice.start();
+  const recognition = FakeRecognition.instances.at(-1);
+  recognition.onresult({ resultIndex: 0, results: [interimResult('point player one')] });
+  recognition.onresult({ resultIndex: 0, results: [finalResult('point player one please')] });
+  assert.deepEqual(preview, []);
+  recognition.onresult({ resultIndex: 1, results: [
+    finalResult('point player one please'), interimResult('point player two')
+  ] });
+  assert.deepEqual(preview, [1]);
+  voice.stop();
+  assert.deepEqual(preview, []);
+});
+
 test('final results are counted once and stopped sessions ignore late results', () => {
   const points = [];
   const statuses = [];
