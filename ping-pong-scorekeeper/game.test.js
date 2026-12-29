@@ -45,15 +45,23 @@ test('named commands match the current names without guessing ambiguous names', 
   assert.equal(parseCommand('point player one', ['Player Two', 'Player One']), 0);
 });
 
-test('score commands are recognized within conversation without guessing ambiguous results', () => {
+test('score and point commands are recognized within conversation without guessing ambiguous results', () => {
   const names = ['Alex', 'María'];
   for (const [command, expected] of [
     ['nice shot, score player one, well played', 0],
     ['talking here SCORE player 2! carry on', 1],
     ['okay score alex good shot', 0],
     ['score maria, please', 1],
+    ['great shot point player one well done', 0],
+    ['and point for player two please', 1],
+    ['yes point maria good shot', 1],
+    ['score for alex please', 0],
     ['we discussed the score yesterday', null],
     ['score alexander', null],
+    ['point alexander', null],
+    ['do not point player one', null],
+    ["don't score player two", null],
+    ['score player one and point player two', null],
     ['score player one and score player two', null],
     ['score player one score player one', null]
   ]) assert.equal(parseCommand(command, names), expected, command);
@@ -77,7 +85,7 @@ function interimResult(transcript) {
   return Object.assign([{ transcript }], { isFinal: false });
 }
 
-test('embedded score commands preview and commit once when the result changes', () => {
+test('embedded point and score commands preview and commit once when the result changes', () => {
   const points = [];
   let preview = [];
   const voice = new VoiceScorer(FakeRecognition, {
@@ -87,7 +95,7 @@ test('embedded score commands preview and commit once when the result changes', 
   });
   voice.start();
   const recognition = FakeRecognition.instances.at(-1);
-  recognition.onresult({ resultIndex: 0, results: [interimResult('nice shot score player one')] });
+  recognition.onresult({ resultIndex: 0, results: [interimResult('nice shot point player one')] });
   assert.deepEqual(preview, [0]);
   const event = { resultIndex: 0, results: [finalResult('nice shot score player two well done')] };
   recognition.onresult(event);
@@ -151,10 +159,10 @@ test('an unrecognized final result and a stopped session discard provisional poi
   voice.start();
   const recognition = FakeRecognition.instances.at(-1);
   recognition.onresult({ resultIndex: 0, results: [interimResult('point player one')] });
-  recognition.onresult({ resultIndex: 0, results: [finalResult('point player one please')] });
+  recognition.onresult({ resultIndex: 0, results: [finalResult('point player three please')] });
   assert.deepEqual(preview, []);
   recognition.onresult({ resultIndex: 1, results: [
-    finalResult('point player one please'), interimResult('point player two')
+    finalResult('point player three please'), interimResult('point player two')
   ] });
   assert.deepEqual(preview, [1]);
   voice.stop();

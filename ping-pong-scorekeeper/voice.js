@@ -8,8 +8,11 @@ export function parseCommand(transcript, names = []) {
   const words = normalized.split(' ');
   const commands = [];
   for (let i = 0; i < words.length; i++) {
-    if (words[i] !== 'score') continue;
-    const remaining = words.slice(i + 1).join(' ');
+    if (words[i] !== 'score' && words[i] !== 'point') continue;
+    if (['no', 'not', 'never', 'dont'].includes(words[i - 1]) ||
+        (words[i - 2] === 'don' && words[i - 1] === 't')) continue;
+    const targetStart = words[i + 1] === 'for' ? i + 2 : i + 1;
+    const remaining = words.slice(targetStart).join(' ');
     const startsWith = (target) => remaining === target || remaining.startsWith(`${target} `);
     if (startsWith('player one') || startsWith('player 1')) commands.push(0);
     else if (startsWith('player two') || startsWith('player 2')) commands.push(1);
@@ -22,15 +25,7 @@ export function parseCommand(transcript, names = []) {
       if (matches.length === 1) commands.push(matches[0]);
     }
   }
-  if (commands.length) return commands.length === 1 ? commands[0] : null;
-  const match = normalized.match(/^point (?:for )?(.+)$/);
-  if (!match) return null;
-  const target = match[1];
-  if (target === 'player one' || target === 'player 1') return 0;
-  if (target === 'player two' || target === 'player 2') return 1;
-  const matches = names.map((name, index) => normalize(name) === target ? index : -1)
-    .filter((index) => index !== -1);
-  return matches.length === 1 ? matches[0] : null;
+  return commands.length === 1 ? commands[0] : null;
 }
 
 export class VoiceScorer {
