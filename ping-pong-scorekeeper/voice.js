@@ -40,6 +40,7 @@ export class VoiceScorer {
     this.restartTimer = null;
     this.quickEnds = 0;
     this.pending = new Map();
+    this.suspended = false;
   }
 
   start() {
@@ -50,11 +51,12 @@ export class VoiceScorer {
     }
     this.enabled = true;
     this.quickEnds = 0;
-    this.beginSession();
+    if (this.suspended) this.onStatus('Listening will resume after the score is spoken.');
+    else this.beginSession();
   }
 
   beginSession() {
-    if (!this.enabled) return;
+    if (!this.enabled || this.suspended) return;
     const recognition = new this.Recognition();
     this.recognition = recognition;
     const processed = new Set();
@@ -128,6 +130,26 @@ export class VoiceScorer {
     this.onPreview([...this.pending.entries()]
       .sort(([first], [second]) => first - second)
       .map(([, player]) => player));
+  }
+
+  suspend() {
+    if (this.suspended) return;
+    this.suspended = true;
+    clearTimeout(this.restartTimer);
+    this.restartTimer = null;
+    const recognition = this.recognition;
+    this.recognition = null;
+    this.pending.clear();
+    this.onPreview([]);
+    if (recognition) recognition.abort();
+    if (this.enabled) this.onStatus('Listening paused while the score is spoken.');
+  }
+
+  resume() {
+    if (!this.suspended) return;
+    this.suspended = false;
+    this.quickEnds = 0;
+    if (this.enabled) this.beginSession();
   }
 
   stop(message = 'Voice scoring is off.') {
